@@ -28,7 +28,7 @@
       const ch = c.channel('kb-' + room, { config: { broadcast: { self: false } } });
       ch.on('broadcast', { event: 'm' }, e => onMessage(e.payload));
       await new Promise((ok, ng) => ch.subscribe(st => { if (st === 'SUBSCRIBED') ok(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') ng(new Error('接続できません')); }));
-      return { send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), leave: () => c.removeChannel(ch) };
+      return { send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), leave: () => c.removeChannel(ch), state: () => ch.state };
     },
     async rpc(name, args) {
       const c = await client(), r = await c.rpc(name, args);
@@ -87,21 +87,22 @@
 
   const tacticsNow = () => teamCodec.encode();
 
-  // ハーフタイムの「準備OK」。2人ともそろえば1分を待たずに後半を始める
+  // キックオフ前とハーフタイムの「準備OK」。2人ともそろえば1分を待たずに始める
+  const waiting = () => !!(on && match && (on.pre || match.halfTime));
   function halfText(left) {
     const rest = on.ready.me && !on.ready.other ? '相手の準備を待っています' : !on.ready.me && on.ready.other ? '相手は準備OKです' : '指示を変えられます';
-    status(`ハーフタイム:あと${left}秒で後半開始。${rest}`);
+    status(`${on.pre ? 'キックオフ前' : 'ハーフタイム'}:あと${left}秒で${on.pre ? '試合開始' : '後半開始'}。${rest}`);
     paintReady();
   }
   function paintReady() {
     document.querySelectorAll('.readyBtn').forEach(b => {
-      const show = !!(on && match && match.halfTime);
+      const show = waiting();
       b.style.display = show ? '' : 'none';
-      if (show) b.textContent = on.ready.me ? '✓ 準備OK(押すと取り消し)' : '後半の準備OK';
+      if (show) b.textContent = on.ready.me ? '✓ 準備OK(押すと取り消し)' : on.pre ? '試合の準備OK' : '後半の準備OK';
     });
   }
   function toggleReady() {
-    if (!on || !match || !match.halfTime) return;
+    if (!waiting()) return;
     on.ready.me = !on.ready.me;
     if (on.role === 'guest') send({ k: 'ready', v: on.ready.me });
     paintReady();
@@ -126,11 +127,17 @@
   /* ---------- ホスト ---------- */
   function hostStart() {
     let sent = 0, last = Date.now(), acc = 0, halfAt = 0, tick = 0;
+    const preAt = Date.now();
+    const remain = from => Math.max(0, Math.ceil((HALF_WAIT - (Date.now() - from)) / 1000));
+    on.pre = true;
     on.timer = setInterval(() => {
       if (!on || !match) return;
       const now = Date.now(), dt = Math.min(2, (now - last) / 1000); last = now;
       speed = 0;
-      if (match.halfTime) {
+      if (on.pre) {
+        halfText(remain(preAt));
+        if (!remain(preAt) || (on.ready.me && on.ready.other)) { on.pre = false; on.ready = { me: false, other: false }; whistle(1); paintReady(); status(''); }
+      } else if (match.halfTime) {
         if (!halfAt) { halfAt = now; on.ready = { me: false, other: false }; }
         const left = Math.ceil((HALF_WAIT - (now - halfAt)) / 1000);
         halfText(Math.max(0, left));
@@ -147,7 +154,7 @@
       const ev = match.events.slice(Math.max(0, sent - 3)); sent = match.events.length;
       const b = match.ball, f = b.flight;
       send({
-        k: 'snap', rd: on.ready.me ? 1 : 0, t: match.t, half: match.half, ht: match.halfTime, over: match.over, score: match.score, pause: r1(match.pause || 0), left: halfAt ? Math.max(0, Math.ceil((HALF_WAIT - (now - halfAt)) / 1000)) : 0,
+        k: 'snap', rd: on.ready.me ? 1 : 0, t: match.t, half: match.half, ht: match.halfTime, over: match.over, score: match.score, pause: r1(match.pause || 0), pre: on.pre ? 1 : 0, left: on.pre ? remain(preAt) : halfAt ? remain(halfAt) : 0,
         b: [r1(b.x), r1(b.y), b.owner ? match.players.indexOf(b.owner) : -1, f ? [f.lofted ? 1 : 0, r1(f.t), r1(f.dur)] : 0],
         p: match.players.map(p => [r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), Math.round(p.stamina * 100), p.kick > 0 ? 1 : 0, p.goals]),
         n: match.events.length, ev, st: match.stats.map(s => STATS.map(k => Math.round(s[k]))),
@@ -166,6 +173,7 @@
   function guestStart() {
     let lastCode = tacticsNow(), seen = 0;
     match.step = () => {}; // 計算はホスト側だけが行う
+    on.pre = true;
     on.timer = setInterval(() => {
       if (!on) return;
       const c = tacticsNow();
@@ -173,7 +181,9 @@
     }, 500);
     on.apply = m => {
       if (!match || !Array.isArray(m.p) || m.p.length !== 22 || !Array.isArray(m.b)) return;
-      const wasHalf = match.halfTime, wasOver = match.over;
+      const wasHalf = match.halfTime, wasOver = match.over, wasPre = on.pre;
+      on.pre = !!m.pre;
+      if (wasPre && !on.pre) { on.ready = { me: false, other: false }; whistle(1); }
       if (m.half === 2 && match.half === 1) { match.players.forEach(p => p.lx = undefined); whistle(1); }
       match.t = num(m.t); match.half = m.half === 2 ? 2 : 1; match.halfTime = !!m.ht; match.over = !!m.over; match.pause = num(m.pause);
       match.score = [num(m.score[1]), num(m.score[0])];
@@ -194,8 +204,8 @@
       });
       seen = Math.max(seen, num(m.n));
       ticker(); header(); draw();
-      if (match.halfTime) {
-        if (!wasHalf) on.ready = { me: false, other: false };
+      if (on.pre || match.halfTime) {
+        if (!on.pre && !wasHalf) on.ready = { me: false, other: false };
         on.ready.other = !!m.rd;
         if (on.ready.me) send({ k: 'ready', v: true }); // 届かなかった時のために送り続ける
         halfText(num(m.left));
@@ -292,34 +302,42 @@
       net = await onlineNet.join(room, receive);
     } catch (e) { on = null; return msg('接続できませんでした'); }
     on.heard = Date.now();
+    on.tx = 0; on.rx = 0; on.err = ''; on.room = room;
     on.watch = setInterval(() => {
       if (!on) return;
       if (data.opp === 'online' && match && !match.over && Date.now() - on.heard > 12000) leave('相手との通信が切れました');
-      else if (on.role === 'guest' && data.opp !== 'online') send(hello());
+      else if (on.role === 'guest' && data.opp !== 'online') { on.tx++; send(hello()); }
+      if (on && data.opp !== 'online') diag();
     }, 2000);
     if (role === 'host') msg(`部屋番号 ${room}:相手を待っています…`);
-    else { msg('部屋を探しています…'); send(hello()); }
+    else { msg('部屋を探しています…'); on.tx++; send(hello()); }
+  }
+  // つながらない時に、どこで止まっているかを写真で分かるようにする
+  function diag() {
+    const head = on.role === 'host' ? `部屋番号 ${on.room}:相手を待っています…` : '部屋を探しています…';
+    msg(`${head}(版3 送信${on.tx} 受信${on.rx} 回線:${net && net.state ? net.state() : '-'}${on.err ? ' エラー:' + on.err : ''})`);
   }
   const hello = () => ({ k: 'hello', id: me.id, code: tacticsNow() });
   function receive(m) {
     if (!on || !m || typeof m !== 'object') return;
+    on.rx++;
     if (m.k === 'bye') { if (data.opp === 'online' && match && !match.over) leave('相手が退出しました'); return; }
     if (on.role === 'host') {
       if (m.k === 'hello' && isId(m.id) && data.opp !== 'online') {
         let t;
-        try { t = teamCodec.decode(m.code); } catch (e) { return; }
+        try { t = teamCodec.decode(m.code); } catch (e) { on.err = '相手のチームを読めません ' + e.message; return; }
         on.oppId = m.id; on.matchId = uuid(); on.heard = Date.now();
         send({ k: 'start', to: m.id, id: me.id, matchId: on.matchId, code: tacticsNow() });
         setup(t); hostStart(); status('');
         if (window.rememberOpponent) rememberOpponent(m.id, m.code);
       } else if (m.k === 'ready' && data.opp === 'online') {
         on.heard = Date.now();
-        if (match.halfTime) on.ready.other = !!m.v;
+        if (waiting()) on.ready.other = !!m.v;
       } else if (m.k === 'orders' && data.opp === 'online') { on.heard = Date.now(); applyOrders(m.code); }
     } else {
       if (m.k === 'start' && m.to === me.id && isId(m.id) && isId(m.matchId) && data.opp !== 'online') {
         let t;
-        try { t = teamCodec.decode(m.code); } catch (e) { return; }
+        try { t = teamCodec.decode(m.code); } catch (e) { on.err = '相手のチームを読めません ' + e.message; return; }
         on.oppId = m.id; on.matchId = m.matchId; on.heard = Date.now();
         setup(t); guestStart(); status('');
         if (window.rememberOpponent) rememberOpponent(m.id, m.code);
