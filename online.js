@@ -92,8 +92,11 @@
   function halfText(left) {
     const rest = on.ready.me && !on.ready.other ? '相手の準備を待っています' : !on.ready.me && on.ready.other ? '相手は準備OKです' : '指示を変えられます';
     status(`${on.pre ? 'キックオフ前' : 'ハーフタイム'}:あと${left}秒で${on.pre ? '試合開始' : '後半開始'}。${rest}`);
+    if (on.pre) say(`⏳ まだ始まっていません。あと${left}秒でキックオフ`);
     paintReady();
   }
+  const say = text => { $('#commentary').textContent = text; };
+  const kickoff = () => { whistle(1); say('🎙 さあキックオフ!'); };
   function paintReady() {
     document.querySelectorAll('.readyBtn').forEach(b => {
       const show = waiting();
@@ -118,7 +121,10 @@
     document.body.classList.add('online');
     box.style.display = 'none';
     go('match');
+    const sound = data.sound;
+    data.sound = false; // 笛は、待ち時間が終わって本当に始まる時に鳴らす
     $('#start').onclick(); // 通常のキックオフ処理
+    data.sound = sound;
     match.interactive = false; // オンラインではPK/FKの操作画面は出さない
     speed = 0; // 進行はこのファイルで管理する
     header();
@@ -136,7 +142,7 @@
       speed = 0;
       if (on.pre) {
         halfText(remain(preAt));
-        if (!remain(preAt) || (on.ready.me && on.ready.other)) { on.pre = false; on.ready = { me: false, other: false }; whistle(1); paintReady(); status(''); }
+        if (!remain(preAt) || (on.ready.me && on.ready.other)) { on.pre = false; on.ready = { me: false, other: false }; kickoff(); paintReady(); status(''); }
       } else if (match.halfTime) {
         if (!halfAt) { halfAt = now; on.ready = { me: false, other: false }; }
         const left = Math.ceil((HALF_WAIT - (now - halfAt)) / 1000);
@@ -183,7 +189,7 @@
       if (!match || !Array.isArray(m.p) || m.p.length !== 22 || !Array.isArray(m.b)) return;
       const wasHalf = match.halfTime, wasOver = match.over, wasPre = on.pre;
       on.pre = !!m.pre;
-      if (wasPre && !on.pre) { on.ready = { me: false, other: false }; whistle(1); }
+      if (wasPre && !on.pre) { on.ready = { me: false, other: false }; kickoff(); }
       if (m.half === 2 && match.half === 1) { match.players.forEach(p => p.lx = undefined); whistle(1); }
       match.t = num(m.t); match.half = m.half === 2 ? 2 : 1; match.halfTime = !!m.ht; match.over = !!m.over; match.pause = num(m.pause);
       match.score = [num(m.score[1]), num(m.score[0])];
@@ -315,7 +321,7 @@
   // つながらない時に、どこで止まっているかを写真で分かるようにする
   function diag() {
     const head = on.role === 'host' ? `部屋番号 ${on.room}:相手を待っています…` : '部屋を探しています…';
-    msg(`${head}(版3 送信${on.tx} 受信${on.rx} 回線:${net && net.state ? net.state() : '-'}${on.err ? ' エラー:' + on.err : ''})`);
+    msg(`${head}(版4 送信${on.tx} 受信${on.rx} 回線:${net && net.state ? net.state() : '-'}${on.err ? ' エラー:' + on.err : ''})`);
   }
   const hello = () => ({ k: 'hello', id: me.id, code: tacticsNow() });
   function receive(m) {
