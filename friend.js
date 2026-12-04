@@ -12,7 +12,7 @@
   function encode() {
     const c = data.club;
     const o = {
-      m: data.manager, f: data.formation,
+      m: data.manager, f: data.formation, u: (() => { try { return JSON.parse(localStorage.getItem('kantoku-online-id')).id; } catch (e) { return undefined; } })(),
       c: [c.name, c.c1, c.c2, c.pattern, c.num, c.gk, c.shorts],
       t: Object.keys(S.TEAM_DEFAULT).map(k => r2(data.team[k])),
       p: data.squad.map(p => [p.num, p.name, r2(p.x), r2(p.y), p.style, S.KEYS.map(k => r2(p.s[k])), p.mark,
@@ -50,9 +50,11 @@
     });
     const c = o.c;
     const kit = { c1: color(c[1], '#c8102e'), c2: color(c[2], '#ffffff'), pattern: oneOf(c[3], PATTERNS, 'solid'), num: color(c[4], '#ffffff'), gk: color(c[5], '#f2cc0c'), shorts: color(c[6], '#222222') };
-    return { name: text(c[0], 12, '友達FC'), manager: text(o.m, 10, '友達'), formation, squad, team, kit };
+    const id = typeof o.u === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.u) ? o.u : null;
+    return { id, name: text(c[0], 12, '友達FC'), manager: text(o.m, 10, '友達'), formation, squad, team, kit };
   }
 
+  window.teamCodec = { encode, decode };
   let friend = null;
   function register(f) {
     friend = f;

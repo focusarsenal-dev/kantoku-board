@@ -61,6 +61,15 @@ body[data-screen=team] #ticker { display: none; }
 .swatch { width: 30px; height: 30px; padding: 0; border-width: 3px; }
 .swatch.on { border-color: #ffd33d; }
 .tactic { display: block; margin: 8px 0; }
+#onlineBar { display: none; align-items: center; justify-content: space-between; gap: 8px; background: #3d1f5c; border-radius: 6px; padding: 4px 10px; font-weight: bold; font-size: 13px; }
+body.online #onlineBar { display: flex; }
+body.online #start, body.online #skip, body.online #quit, body.online [data-sp] { display: none !important; }
+body.online.half #overlay [data-ov=go] { display: none !important; }
+#roomIn { width: 170px; }
+#historyBox .card { text-align: left; }
+.homeMenu { max-width: 760px; left: 0; right: 0; margin: 0 auto; }
+.coachBox { max-width: 440px; margin: 8px auto; text-align: left; }
+.advice { background: #0b2545; border-left: 3px solid #ffd33d; border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 13px; }
 #face { width: 100%; max-width: 360px; background: #2c7d40; border-radius: 8px; }
 #musicBtn { position: absolute; right: 14px; bottom: 14px; }
 #commentary { min-height: 38px; background: #0b2545; border-left: 4px solid #1f6feb; border-radius: 6px; padding: 6px 12px; font-size: 16px; font-weight: bold; }
@@ -68,9 +77,9 @@ body[data-screen=team] #ticker { display: none; }
 #kick { position: absolute; inset: 0; background: #0d1117; flex-direction: column; align-items: center; justify-content: center; gap: 6px; z-index: 5; overflow: auto; }
 #kickCv { width: 100%; max-height: calc(100% - 80px); object-fit: contain; aspect-ratio: 900 / 520; max-width: 900px; cursor: crosshair; }
 #kickMsg { color: #8b949e; min-height: 20px; }
-#friend { position: fixed; inset: 0; background: rgba(0,0,0,.75); align-items: center; justify-content: center; z-index: 20; }
-#friend .card { width: min(520px, 94vw); }
-#friend textarea { width: 100%; height: 70px; font: 12px monospace; color: #e6edf3; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px; word-break: break-all; }
+#friend, .modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); align-items: center; justify-content: center; z-index: 20; }
+#friend .card, .modal .card { width: min(520px, 94vw); }
+#friend textarea, .modal textarea { width: 100%; height: 70px; font: 12px monospace; color: #e6edf3; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px; word-break: break-all; }
 /* スマホ(縦持ち):ピッチを上に固定して、下の指示パネルだけを動かす */
 @media (max-width: 900px) and (orientation: portrait) {
   body { height: 100vh; height: 100dvh; }
@@ -135,11 +144,16 @@ body[data-screen=team] #ticker { display: none; }
     <div id="panel"></div>
   </aside>
 </main>
+<script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="figure.js"></script>
 <script src="app.js"></script>
 <script src="kick.js"></script>
 <script src="sound.js"></script>
 <script src="friend.js"></script>
+<script src="save.js"></script>
+<script src="analysis.js"></script>
+<script src="online.js"></script>
+<script src="history.js"></script>
 </body>
 </html>
