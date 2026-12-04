@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>監督ボード(試作)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d1117; color: #e6edf3; font: 14px/1.5 "Yu Gothic UI", "Meiryo", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #161b22; border-bottom: 1px solid #30363d; flex-wrap: wrap; }
+#board { display: flex; align-items: center; gap: 10px; font-weight: bold; font-size: 17px; }
+#score { background: #000; padding: 1px 14px; border-radius: 4px; font-size: 21px; font-variant-numeric: tabular-nums; }
+#clock { color: #7ee787; min-width: 80px; font-variant-numeric: tabular-nums; }
+#ctrl { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+button, select, input { font: inherit; color: #e6edf3; background: #21262d; border: 1px solid #30363d; border-radius: 6px; padding: 4px 10px; }
+button { cursor: pointer; }
+button:hover { background: #30363d; }
+button.on { background: #1f6feb; border-color: #1f6feb; }
+button.main { background: #238636; border-color: #238636; font-weight: bold; }
+input[type=color] { padding: 0; width: 44px; height: 30px; }
+main { flex: 1; display: flex; min-height: 0; }
+#left { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 8px; gap: 6px; }
+#pitchWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+canvas { touch-action: none; border-radius: 6px; max-width: 100%; }
+#ticker { height: 76px; overflow-y: auto; background: #161b22; border-radius: 6px; padding: 4px 10px; font-size: 13px; }
+#ticker .goal { color: #ffd33d; font-weight: bold; } #ticker .coach { color: #ff9b9b; }
+aside { width: 390px; display: flex; flex-direction: column; background: #161b22; border-left: 1px solid #30363d; min-height: 0; }
+nav { display: flex; }
+nav button { flex: 1; border-radius: 0; border-width: 0 0 2px 0; background: none; }
+nav button.on { background: none; border-color: #1f6feb; color: #79c0ff; }
+#panel { flex: 1; overflow-x: hidden; overflow-y: auto; padding: 10px 12px 30px; }
+h3 { font-size: 13px; color: #8b949e; margin: 14px 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips button { padding: 2px 8px; font-size: 13px; }
+.chip i { display: inline-block; width: 28px; height: 4px; margin-left: 4px; vertical-align: middle; background: #444; }
+.chip i b { display: block; height: 4px; }
+.row { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+.slider { margin: 7px 0; }
+.slider div { display: flex; justify-content: space-between; font-size: 12px; color: #8b949e; }
+.slider div b { color: #e6edf3; font-size: 13px; }
+.slider input { width: 100%; padding: 0; }
+.slider em { font-style: normal; color: #79c0ff; margin-left: 4px; }
+.note { font-size: 12px; color: #8b949e; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { padding: 3px 4px; border-bottom: 1px solid #30363d; text-align: center; }
+#homeScreen { display: none; position: relative; flex: 1; min-height: 480px; }
+#homeCv { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.homeTop { position: absolute; top: 5%; width: 100%; text-align: center; text-shadow: 0 2px 8px #000; }
+.homeTop h1 { font-size: 40px; }
+.homeMenu { position: absolute; top: 22%; width: 100%; display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.homeMenu button { font-size: 22px; font-weight: bold; padding: 14px 34px; border-radius: 12px; }
+body[data-screen=home] #homeScreen { display: block; }
+body[data-screen=home] > header, body[data-screen=home] > main { display: none; }
+body[data-screen=team] #ticker { display: none; }
+#pitchWrap { position: relative; overflow: hidden; }
+#overlay { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; overflow: auto; }
+.card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 14px 22px; min-width: 300px; text-align: center; max-height: 100%; overflow: auto; }
+.card h2 { font-size: 30px; color: #ffd33d; }
+.big { font-size: 18px; font-weight: bold; margin: 6px 0; }
+.center { justify-content: center; margin-top: 8px; }
+.swatch { width: 30px; height: 30px; padding: 0; border-width: 3px; }
+.swatch.on { border-color: #ffd33d; }
+.tactic { display: block; margin: 8px 0; }
+#face { width: 100%; max-width: 360px; background: #2c7d40; border-radius: 8px; }
+#musicBtn { position: absolute; right: 14px; bottom: 14px; }
+#commentary { min-height: 38px; background: #0b2545; border-left: 4px solid #1f6feb; border-radius: 6px; padding: 6px 12px; font-size: 16px; font-weight: bold; }
+#commentary.hot { border-left-color: #ffd33d; color: #ffd33d; }
+#kick { position: absolute; inset: 0; background: #0d1117; flex-direction: column; align-items: center; justify-content: center; gap: 6px; z-index: 5; overflow: auto; }
+#kickCv { width: 100%; max-height: calc(100% - 80px); object-fit: contain; aspect-ratio: 900 / 520; max-width: 900px; cursor: crosshair; }
+#kickMsg { color: #8b949e; min-height: 20px; }
+#friend { position: fixed; inset: 0; background: rgba(0,0,0,.75); align-items: center; justify-content: center; z-index: 20; }
+#friend .card { width: min(520px, 94vw); }
+#friend textarea { width: 100%; height: 70px; font: 12px monospace; color: #e6edf3; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px; word-break: break-all; }
+/* スマホ(縦持ち):ピッチを上に固定して、下の指示パネルだけを動かす */
+@media (max-width: 900px) and (orientation: portrait) {
+  body { height: 100vh; height: 100dvh; }
+  header { gap: 6px; padding: 5px 8px; flex-wrap: wrap; }
+  #board { font-size: 13px; gap: 6px; } #score { font-size: 17px; padding: 0 8px; } #clock { min-width: 0; }
+  #ctrl { margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  #ctrl button, #home { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+  main { flex-direction: column; }
+  #left { flex: none; padding: 4px; gap: 4px; }
+  #pitchWrap { flex: none; height: calc((100vw - 8px) * 0.69); }
+  #commentary { min-height: 30px; font-size: 13px; padding: 3px 8px; }
+  #ticker { display: none; }
+  aside { width: 100%; flex: 1; border-left: 0; border-top: 1px solid #30363d; }
+}
+/* スマホ(横持ち) */
+@media (max-height: 520px) and (orientation: landscape) {
+  header { padding: 3px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+  header button { white-space: nowrap; padding: 2px 8px; font-size: 12px; }
+  #board { font-size: 13px; white-space: nowrap; } #score { font-size: 16px; } #ctrl { flex-wrap: nowrap; }
+  aside { width: 280px; } #ticker { display: none; } #commentary { min-height: 24px; font-size: 12px; padding: 1px 8px; }
+  #left { padding: 3px; gap: 3px; }
+  .homeTop h1 { font-size: 26px; } .homeMenu { top: 30%; } .homeMenu button { font-size: 16px; padding: 8px 18px; }
+}
+/* スマホ共通:蹴る画面と前半終了の画面は全面に出す */
+@media (max-width: 900px), (max-height: 520px) {
+  #kick, #overlay { position: fixed; inset: 0; z-index: 10; padding: 8px; }
+  #kickCv { max-height: calc(100% - 130px); }
+  input[type=range] { height: 28px; }
+  input, select, textarea { font-size: 16px; }
+  .homeMenu { padding: 0 12px; gap: 10px; }
+  .homeMenu button { font-size: 18px; padding: 12px 20px; }
+}
+</style>
+</head>
+<body>
+<section id="homeScreen">
+  <canvas id="homeCv"></canvas>
+  <div class="homeTop"><h1 id="homeClub"></h1><div id="homeSub"></div></div>
+  <div class="homeMenu"><button id="goTeam">👕 マイチーム</button><button id="goMatch" class="main">⚽ 試合へ</button></div>
+  <button id="musicBtn"></button>
+</section>
+<header>
+  <button id="home">🏠 ホーム</button>
+  <b id="title">マイチーム</b>
+  <div id="board"><span id="n0"></span><span id="score">0 - 0</span><span id="n1"></span><span id="clock">試合前</span></div>
+  <div id="ctrl">
+    <button id="start" class="main">キックオフ</button>
+    <button data-sp="0">⏸ 停止</button><button data-sp="1">▶ 1倍</button><button data-sp="2">2倍</button><button data-sp="4">4倍</button>
+    <button id="heatBtn">動いた範囲</button>
+    <button id="skip">⏭ 結果までスキップ</button>
+    <button id="quit">試合をやめる</button>
+  </div>
+</header>
+<main>
+  <div id="left">
+    <div id="pitchWrap"><canvas id="cv"></canvas><div id="overlay" style="display:none"></div></div>
+    <div id="commentary" style="display:none"></div>
+    <div id="ticker"></div>
+  </div>
+  <aside>
+    <nav></nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+<script src="engine.js"></script>
+<script src="figure.js"></script>
+<script src="app.js"></script>
+<script src="kick.js"></script>
+<script src="sound.js"></script>
+<script src="friend.js"></script>
+</body>
+</html>
